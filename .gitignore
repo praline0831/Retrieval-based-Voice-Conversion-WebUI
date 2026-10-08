@@ -1,0 +1,50 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.pyi
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# ---------- 模型权重 / 检索索引 / 预训练底模 ----------
+# 这些是数据不是代码，体积动辄几百 MB，一律不入库
+assets/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.index
+*.npy
+
+# ---------- 训练产物 / 数据集 ----------
+logs/
+datasets/
+mydatasets/
+my_datasets/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.opus
+*.ark
+*.scp
+
+# ---------- 评测脚本目录下的中间产物 ----------
+# 只保留 scripts/ 与 reports/，数据留在工作区
+evaluation/data/
+evaluation/converted/
+evaluation/results/
+
+# ---------- 其它 ----------
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

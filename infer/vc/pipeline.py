@@ -60,6 +60,16 @@ class Pipeline(object):
         self.t_center = self.sr * self.x_center  # 查询切点位置
         self.t_max = self.sr * self.x_max  # 免查询时长阈值
         self.device = config.device
+        self.crepe_capacity = getattr(config, "crepe_capacity", "full")
+
+    def _pad_f0_to_len(self, f0, p_len):
+        """把 F0 序列补/截到 p_len，与 pm 分支的处理保持一致。"""
+        pad_size = (p_len - len(f0) + 1) // 2
+        if pad_size > 0 or p_len - len(f0) - pad_size > 0:
+            f0 = np.pad(
+                f0, [[pad_size, p_len - len(f0) - pad_size]], mode="constant"
+            )
+        return f0
 
     def get_f0(
         self,
@@ -68,7 +78,7 @@ class Pipeline(object):
         f0_up_key,
         f0_method,
     ):
-        if f0_method not in ("pm", "rmvpe", "fcpe"):
+        if f0_method not in ("pm", "rmvpe", "fcpe", "crepe", "harvest", "dio"):
             raise ValueError(f"Unsupported F0 method: {f0_method}")
         time_step = self.window / self.sr * 1000
         f0_min = 50
@@ -121,6 +131,44 @@ class Pipeline(object):
                 decoder_mode="local_argmax",
                 threshold=0.006,
             ).squeeze().detach().cpu().numpy()
+        elif f0_method in ("harvest", "dio"):
+            if not hasattr(self, "model_pyworld"):
+                from infer.pyworld_f0 import PyworldF0
+
+                logger.info("Loading pyworld f0 extractor (%s)", f0_method)
+                self.model_pyworld = PyworldF0(
+                    sr=self.sr,
+                    f0_min=f0_min,
+                    f0_max=f0_max,
+                    frame_period=time_step,
+                )
+            f0 = self.model_pyworld.infer_from_audio(x, method=f0_method)
+            f0 = self._pad_f0_to_len(f0, p_len)
+        elif f0_method == "crepe":
+            if not hasattr(self, "model_crepe"):
+                from infer.crepe import CREPEInfer
+
+                model_path = "%s/crepe_%s.pth" % (
+                    os.environ["rmvpe_root"],
+                    self.crepe_capacity,
+                )
+                logger.info("Loading crepe model,%s" % model_path)
+                # CREPE 的后处理（viterbi 解码）走 CPU，这里统一用 fp32 推理
+                self.model_crepe = CREPEInfer(
+                    model_path,
+                    is_half=False,
+                    device=self.device,
+                    capacity=self.crepe_capacity,
+                )
+            f0 = self.model_crepe.infer_from_audio(
+                x,
+                sr=self.sr,
+                hop_length=self.window,
+                fmin=f0_min,
+                fmax=f0_max,
+                threshold=0.1,
+            )
+            f0 = self._pad_f0_to_len(f0, p_len)
 
         try:
             uv = f0 == 0

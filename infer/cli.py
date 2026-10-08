@@ -15,6 +15,11 @@ warnings.filterwarnings(
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 os.chdir(PROJECT_ROOT)
+# Allow running this file directly (`python infer/cli.py`): insert the repo
+# root into sys.path so package imports like `infer.xxx` resolve, matching
+# the fix applied to train/train.py.
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("weight_root", str(PROJECT_ROOT / "assets" / "weights"))
 os.environ.setdefault("index_root", str(PROJECT_ROOT / "logs"))
@@ -56,7 +61,10 @@ def build_parser():
     )
     parser.add_argument("--pitch", type=int, default=0, help="Pitch shift in semitones.")
     parser.add_argument(
-        "--f0-method", choices=["pm", "rmvpe"], default="rmvpe"
+        "--f0-method",
+        choices=["pm", "rmvpe", "fcpe", "crepe", "harvest", "dio"],
+        default="rmvpe",
+        help="F0 extractor: pm(parselmouth) / rmvpe / fcpe / crepe / harvest / dio(pyworld).",
     )
     parser.add_argument(
         "--index",

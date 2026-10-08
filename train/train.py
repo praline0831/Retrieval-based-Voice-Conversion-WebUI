@@ -28,6 +28,19 @@ logger = logging.getLogger(__name__)
 
 import datetime
 
+# Allow running this file directly (`python train/train.py`): the script
+# directory shadows the repo-root `train` package and would make the import
+# below resolve to this file itself (circular import).
+import sys as _sys
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_root = os.path.dirname(_here)
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+_sys.path[:] = [
+    p for p in _sys.path if os.path.realpath(p or ".") != os.path.realpath(_here)
+]
+
 from train import utils
 
 hps = utils.get_hparams()
