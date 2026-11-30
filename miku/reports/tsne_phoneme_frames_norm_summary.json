@@ -1,0 +1,15 @@
+{
+  "background_frames": 20680,
+  "phoneme_total_frames": 136700,
+  "phoneme_sampled_frames": 21360,
+  "phoneme_clips": 1068,
+  "phoneme_labels": 60,
+  "max_frames_per_clip": 20,
+  "pca_dims": 50,
+  "pca_explained_variance_ratio": 0.8416987061500549,
+  "perplexity": 40,
+  "kl_divergence": 1.5995230674743652,
+  "seed": 1234,
+  "output_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_phoneme_frames_norm_meta.npz",
+  "output_overlay_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_phoneme_frames_norm_overlay.png"
+}

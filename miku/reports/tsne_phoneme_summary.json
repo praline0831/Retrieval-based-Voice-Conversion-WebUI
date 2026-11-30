@@ -1,0 +1,13 @@
+{
+  "background_frames": 20680,
+  "phoneme_clips": 1068,
+  "phoneme_labels": 60,
+  "pca_dims": 50,
+  "pca_explained_variance_ratio": 0.8400676846504211,
+  "perplexity": 40,
+  "kl_divergence": 1.3413877487182617,
+  "seed": 1234,
+  "output_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_phoneme_meta.npz",
+  "output_overlay_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_phoneme_overlay.png",
+  "output_phoneme_only_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_phoneme_only.png"
+}

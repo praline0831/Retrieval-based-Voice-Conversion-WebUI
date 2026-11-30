@@ -1,0 +1,13 @@
+{
+  "input_total_frames": 157416,
+  "sampled_frames": 20680,
+  "feature_files": 1034,
+  "max_frames_per_file": 20,
+  "pca_dims": 50,
+  "pca_explained_variance_ratio": 0.8413049578666687,
+  "perplexity": 40,
+  "kl_divergence": 1.3310602903366089,
+  "seed": 1234,
+  "output_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_sample_meta.npz",
+  "output_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/tsne_scatter.png"
+}

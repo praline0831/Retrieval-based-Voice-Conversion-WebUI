@@ -1,0 +1,30 @@
+{
+  "input_files": 2,
+  "total_segments": 566,
+  "total_duration_minutes": 50.81,
+  "target_sample_rate": 40000,
+  "settings": {
+    "silence_db": -42.0,
+    "min_silence_sec": 0.3,
+    "target_rms_db": -20.0,
+    "peak_ceiling_db": -1.0,
+    "min_duration_sec": 3.0,
+    "max_duration_sec": 10.0
+  },
+  "per_file": [
+    {
+      "source": "D:\\so-vits-svc\\miku\\rvc_dataset_pipeline\\input\\miku_batch_01.wav",
+      "src_sr": 44100,
+      "clipping_fixed": 0,
+      "segments": 284,
+      "duration_sec": 1556.08
+    },
+    {
+      "source": "D:\\so-vits-svc\\miku\\rvc_dataset_pipeline\\input\\miku_batch_02.wav",
+      "src_sr": 44100,
+      "clipping_fixed": 0,
+      "segments": 282,
+      "duration_sec": 1492.82
+    }
+  ]
+}

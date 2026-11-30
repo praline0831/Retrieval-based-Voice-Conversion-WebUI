@@ -1,0 +1,14 @@
+{
+  "library_frames": 157416,
+  "input_dims": 768,
+  "pca_dims": 50,
+  "pca_explained_variance_ratio": 0.8414089679718018,
+  "n_neighbors": 40,
+  "min_dist": 0.05,
+  "seed": 1234,
+  "umap_elapsed_sec": 234.40116548538208,
+  "coords_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map/base_map_umap_coords.npz",
+  "frame_meta_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map/base_map_frame_meta.npz",
+  "density_dark_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map/base_map_density_dark.png",
+  "density_light_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map/base_map_density_light.png"
+}

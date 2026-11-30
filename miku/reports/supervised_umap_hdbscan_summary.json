@@ -1,0 +1,290 @@
+{
+  "library_frames": 157416,
+  "phoneme_frames": 21360,
+  "phoneme_labels": 60,
+  "pca_dims": 50,
+  "pca_explained_variance_ratio": 0.83887779712677,
+  "umap_n_neighbors": 40,
+  "umap_min_dist": 0.1,
+  "target_weight": 0.7,
+  "hdbscan_min_cluster_size": 500,
+  "hdbscan_min_samples": 20,
+  "hdbscan_epsilon": 0.2,
+  "hdbscan_clusters": 15,
+  "noise_points": 20494,
+  "cluster_stats": {
+    "0": {
+      "phoneme_points": 380,
+      "library_points": 236,
+      "dominant_phoneme": "to",
+      "purity": 0.3157894736842105,
+      "phoneme_counts": {
+        "to": 120,
+        "bo": 80,
+        "ra": 60,
+        "ka": 40,
+        "ho": 40,
+        "chi": 20,
+        "ya": 20,
+        "u": 0,
+        "wo": 0,
+        "wa": 0
+      }
+    },
+    "1": {
+      "phoneme_points": 138,
+      "library_points": 1021,
+      "dominant_phoneme": "n",
+      "purity": 0.5072463768115942,
+      "phoneme_counts": {
+        "n": 70,
+        "ti": 36,
+        "fu": 18,
+        "chi": 13,
+        "ki": 1,
+        "wa": 0,
+        "tu": 0,
+        "u": 0,
+        "wo": 0,
+        "yu": 0
+      }
+    },
+    "2": {
+      "phoneme_points": 264,
+      "library_points": 324,
+      "dominant_phoneme": "se",
+      "purity": 0.45454545454545453,
+      "phoneme_counts": {
+        "se": 120,
+        "he": 60,
+        "u": 22,
+        "yu": 22,
+        "ya": 20,
+        "wo": 20,
+        "tu": 0,
+        "yo": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "3": {
+      "phoneme_points": 107,
+      "library_points": 399,
+      "dominant_phoneme": "ne",
+      "purity": 1.0,
+      "phoneme_counts": {
+        "ne": 107,
+        "yu": 0,
+        "ya": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "4": {
+      "phoneme_points": 141,
+      "library_points": 1562,
+      "dominant_phoneme": "a",
+      "purity": 0.75177304964539,
+      "phoneme_counts": {
+        "a": 106,
+        "ra": 34,
+        "ma": 1,
+        "yu": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "5": {
+      "phoneme_points": 2433,
+      "library_points": 10069,
+      "dominant_phoneme": "u",
+      "purity": 0.9930127414714345,
+      "phoneme_counts": {
+        "u": 2416,
+        "ra": 6,
+        "su": 5,
+        "yu": 4,
+        "fu": 1,
+        "a": 1,
+        "wo": 0,
+        "wa": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "6": {
+      "phoneme_points": 121,
+      "library_points": 380,
+      "dominant_phoneme": "i",
+      "purity": 1.0,
+      "phoneme_counts": {
+        "i": 121,
+        "yu": 0,
+        "ya": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "7": {
+      "phoneme_points": 459,
+      "library_points": 459,
+      "dominant_phoneme": "o",
+      "purity": 0.9455337690631809,
+      "phoneme_counts": {
+        "o": 434,
+        "i": 25,
+        "ya": 0,
+        "yu": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "8": {
+      "phoneme_points": 4432,
+      "library_points": 19459,
+      "dominant_phoneme": "a",
+      "purity": 1.0,
+      "phoneme_counts": {
+        "a": 4432,
+        "yu": 0,
+        "ya": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "9": {
+      "phoneme_points": 591,
+      "library_points": 35105,
+      "dominant_phoneme": "a",
+      "purity": 1.0,
+      "phoneme_counts": {
+        "a": 591,
+        "yu": 0,
+        "ya": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "10": {
+      "phoneme_points": 237,
+      "library_points": 3413,
+      "dominant_phoneme": "be",
+      "purity": 0.20253164556962025,
+      "phoneme_counts": {
+        "be": 48,
+        "tsu": 33,
+        "fu": 30,
+        "yu": 29,
+        "su": 24,
+        "me": 20,
+        "chi": 20,
+        "na": 15,
+        "ki": 10,
+        "he": 3
+      }
+    },
+    "11": {
+      "phoneme_points": 233,
+      "library_points": 10821,
+      "dominant_phoneme": "e",
+      "purity": 0.8326180257510729,
+      "phoneme_counts": {
+        "e": 194,
+        "ka": 39,
+        "yu": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "12": {
+      "phoneme_points": 122,
+      "library_points": 876,
+      "dominant_phoneme": "e",
+      "purity": 0.7213114754098361,
+      "phoneme_counts": {
+        "e": 88,
+        "hi": 34,
+        "yu": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    },
+    "13": {
+      "phoneme_points": 4094,
+      "library_points": 59823,
+      "dominant_phoneme": "i",
+      "purity": 0.5566682950659502,
+      "phoneme_counts": {
+        "i": 2279,
+        "e": 369,
+        "o": 213,
+        "ke": 100,
+        "a": 89,
+        "si": 77,
+        "nu": 60,
+        "re": 55,
+        "se": 48,
+        "to": 47
+      }
+    },
+    "14": {
+      "phoneme_points": 18,
+      "library_points": 565,
+      "dominant_phoneme": "se",
+      "purity": 1.0,
+      "phoneme_counts": {
+        "se": 18,
+        "yu": 0,
+        "ya": 0,
+        "yo": 0,
+        "wa": 0,
+        "u": 0,
+        "tu": 0,
+        "tsu": 0,
+        "to": 0,
+        "ti": 0
+      }
+    }
+  },
+  "coords_npz": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map_supervised_hdbscan/supervised_umap_hdbscan_coords.npz",
+  "dark_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map_supervised_hdbscan/supervised_umap_hdbscan_dark.png",
+  "light_png": "/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100/visualize/base_map_supervised_hdbscan/supervised_umap_hdbscan_light.png"
+}

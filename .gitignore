@@ -42,6 +42,42 @@ evaluation/data/
 evaluation/converted/
 evaluation/results/
 
+# ---------- Whisper 内容编码器运行产物 ----------
+encoder/artifacts/
+encoder/features/
+encoder/tmp/
+encoder/smoke/
+encoder/*.log
+
+# ---------- Demo 运行产物 ----------
+# 界面代码入库，转换输出与运行日志留在工作区
+demo/outputs/
+demo/logs/
+
+# ---------- 历史探索工作区（本地保留，不入库） ----------
+/demo/
+/disentangle/
+/encoder/
+/evaluation_ptn/
+/fewshot/
+/ft/
+/hard_segments/
+/high/
+/prematch/
+/whisper_encoder/
+/seedVC/
+/_tmp_train_arms.sh
+/RVC调研与改进方向.md
+
+# ---------- Miku 实验运行产物（只提交脚本/配置/图片/报告） ----------
+/miku_*.py
+/miku/exp/
+/miku/audio/
+/miku/.cache/
+/miku/.pylibs/
+/miku/phoneme_labeled/
+/miku/preview/
+
 # ---------- 其它 ----------
 *.log
 .idea/
