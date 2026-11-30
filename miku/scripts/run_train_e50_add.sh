@@ -3,9 +3,9 @@ set -euo pipefail
 
 ROOT=/data0/xbs66/class_project/SVC/RVC
 MIKU=/data0/xbs66/class_project/SVC/miku
-EXP="$MIKU/exp/miku_official_40k_e100"
-EXP_NAME=miku_official_40k_e100
-AUDIO="$MIKU/audio/output"
+EXP="$MIKU/exp/miku_official_40k_e50_add"
+EXP_NAME=miku_official_40k_e50_add
+AUDIO="$MIKU/audio/merged_consonant_add"
 PY=/home/xbs66/.conda/envs/rvc/bin/python
 
 export PYTHONDONTWRITEBYTECODE=1
@@ -27,6 +27,11 @@ export RVC_NUM_WORKERS=1
 export RVC_CUDA_GRAPH=0
 export RVC_WEIGHT_ROOT="$EXP/weights"
 
+mkdir -p "$EXP/weights" "$EXP/indices" "$MIKU/.cache/tmp" "$MIKU/.cache/torch" "$MIKU/.cache/matplotlib"
+if [ ! -e "$ROOT/logs/$EXP_NAME" ]; then
+  ln -s "$EXP" "$ROOT/logs/$EXP_NAME"
+fi
+
 cd "$ROOT"
 echo "[$(date '+%F %T')] preprocess start"
 "$PY" -m train.preprocess "$AUDIO" 40000 8 "$EXP" False 3.7
@@ -40,7 +45,7 @@ echo "[$(date '+%F %T')] hubert start"
 echo "[$(date '+%F %T')] filelist start"
 "$PY" - <<'PY'
 from pathlib import Path
-exp = Path('/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e100')
+exp = Path('/data0/xbs66/class_project/SVC/miku/exp/miku_official_40k_e50_add')
 rows = []
 for wav in sorted((exp / '0_gt_wavs').glob('*.wav')):
     stem = wav.stem
@@ -60,7 +65,7 @@ PY
 echo "[$(date '+%F %T')] train start"
 "$PY" train/train.py \
   -e "$EXP_NAME" -sr 40k -f0 1 -bs 8 -g 0 \
-  -te 100 -se 25 -pg assets/pretrained_v2/f0G40k.pth \
+  -te 50 -se 25 -pg assets/pretrained_v2/f0G40k.pth \
   -pd assets/pretrained_v2/f0D40k.pth -l 0 -c 0 -sw 1 -v v2
 
 echo "[$(date '+%F %T')] index start"
