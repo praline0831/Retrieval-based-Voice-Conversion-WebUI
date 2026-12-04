@@ -35,14 +35,24 @@ def get_synthesizer(pth_path, device=torch.device("cpu")):
     cpt["config"][-3] = cpt["weight"]["emb_g.weight"].shape[0]
     if_f0 = cpt.get("f0", 1)
     version = cpt.get("version", "v1")
+    harmonic_num = 0
+    if if_f0 == 1:
+        l_linear_weight = cpt.get("weight", {}).get("dec.m_source.l_linear.weight")
+        if l_linear_weight is not None:
+            harmonic_num = int(l_linear_weight.shape[1]) - 1
+
     if version == "v1":
         if if_f0 == 1:
-            net_g = SynthesizerTrnMs256NSFsid(*cpt["config"], is_half=False)
+            net_g = SynthesizerTrnMs256NSFsid(
+                *cpt["config"], is_half=False, harmonic_num=harmonic_num
+            )
         else:
             net_g = SynthesizerTrnMs256NSFsid_nono(*cpt["config"])
     elif version == "v2":
         if if_f0 == 1:
-            net_g = SynthesizerTrnMs768NSFsid(*cpt["config"], is_half=False)
+            net_g = SynthesizerTrnMs768NSFsid(
+                *cpt["config"], is_half=False, harmonic_num=harmonic_num
+            )
         else:
             net_g = SynthesizerTrnMs768NSFsid_nono(*cpt["config"])
     del net_g.enc_q

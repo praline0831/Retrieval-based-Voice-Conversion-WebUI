@@ -70,13 +70,27 @@ demo/logs/
 /RVC调研与改进方向.md
 
 # ---------- Miku 实验运行产物（只提交脚本/配置/图片/报告） ----------
+/root_miku_*.py
+/final_miku_*.py
 /miku_*.py
 /miku/exp/
 /miku/audio/
 /miku/.cache/
 /miku/.pylibs/
+/miku/.sep_venv/
 /miku/phoneme_labeled/
+/miku/phoneme_labeled_add/
+/miku/phoneme_segments/
 /miku/preview/
+/miku/mousou/
+/miku/r906/
+/miku/senbonzakura/
+/miku/webdemo/
+/miku/clean_order_20261203/
+/miku/clean_order_work/
+/miku/dereverb_full/
+/miku/deharmony_full/
+/miku/eval_style_20261203/
 
 # ---------- 其它 ----------
 *.log

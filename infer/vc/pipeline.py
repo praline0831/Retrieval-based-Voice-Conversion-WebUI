@@ -213,13 +213,18 @@ class Pipeline(object):
         padding_mask = torch.BoolTensor(feats.shape).to(self.device).fill_(False)
 
         t0 = ttime()
+        source = feats.to(self.device)
         with torch.no_grad():
-            feats = extract_hubert_features(
-                model,
-                feats.to(self.device),
-                version,
-                padding_mask=padding_mask,
-            )
+            if hasattr(model, "extract_features"):
+                feats = model.extract_features(source, padding_mask=padding_mask)
+            else:
+                feats = extract_hubert_features(
+                    model,
+                    source,
+                    version,
+                    padding_mask=padding_mask,
+                )
+            feats = feats.to(source.dtype)
         if protect < 0.5 and pitch is not None and pitchf is not None:
             feats0 = feats.clone()
         if (
@@ -331,13 +336,16 @@ class Pipeline(object):
                 index = index_vectors = None
         else:
             index = index_vectors = None
-        audio = signal.filtfilt(bh, ah, audio)
-        audio_pad = np.pad(audio, (self.window // 2, self.window // 2), mode="reflect")
+        is_whisper = hasattr(model, "extract_features")
+        # Keep F0 extraction and split-point selection on one shared path.
+        # Whisper alone consumes the unfiltered waveform to match offline features.
+        audio_f0 = signal.filtfilt(bh, ah, audio)
+        audio_search = np.pad(audio_f0, (self.window // 2, self.window // 2), mode="reflect")
         opt_ts = []
-        if audio_pad.shape[0] > self.t_max:
+        if audio_search.shape[0] > self.t_max:
             audio_sum = np.zeros_like(audio)
             for i in range(self.window):
-                audio_sum += np.abs(audio_pad[i : i - self.window])
+                audio_sum += np.abs(audio_search[i : i - self.window])
             for t in range(self.t_center, audio.shape[0], self.t_center):
                 opt_ts.append(
                     t
@@ -351,19 +359,25 @@ class Pipeline(object):
         audio_opt = []
         t = None
         t1 = ttime()
-        audio_pad = np.pad(audio, (self.t_pad, self.t_pad), mode="reflect")
-        p_len = audio_pad.shape[0] // self.window
+        audio_pad_f0 = np.pad(audio_f0, (self.t_pad, self.t_pad), mode="reflect")
+        if is_whisper:
+            audio_pad = audio
+            pad_samples_tgt = 0
+        else:
+            audio_pad = audio_pad_f0
+            pad_samples_tgt = self.t_pad_tgt
+        p_len_f0 = audio_pad_f0.shape[0] // self.window
         sid = torch.tensor(sid, device=self.device).unsqueeze(0).long()
         pitch, pitchf = None, None
         if if_f0 == 1:
             pitch, pitchf = self.get_f0(
-                audio_pad,
-                p_len,
+                audio_pad_f0,
+                p_len_f0,
                 f0_up_key,
                 f0_method,
             )
-            pitch = pitch[:p_len]
-            pitchf = pitchf[:p_len]
+            pitch = pitch[:p_len_f0]
+            pitchf = pitchf[:p_len_f0]
             pitchf = pitchf.astype(np.float32)
             pitch = torch.tensor(pitch, device=self.device).unsqueeze(0).long()
             pitchf = torch.tensor(pitchf, device=self.device).unsqueeze(0).float()
@@ -371,78 +385,89 @@ class Pipeline(object):
         times[1] += t2 - t1
         for t in opt_ts:
             t = t // self.window * self.window
+            if is_whisper and t <= s:
+                continue
+            segment_end = t if is_whisper else t + self.t_pad2 + self.window
+            if is_whisper:
+                pitch_start = (s + self.t_pad) // self.window
+                pitch_end = (t + self.t_pad) // self.window
+            else:
+                pitch_start = s // self.window
+                pitch_end = (t + self.t_pad2) // self.window
             if if_f0 == 1:
-                audio_opt.append(
-                    self.vc(
-                        model,
-                        net_g,
-                        sid,
-                        audio_pad[s : t + self.t_pad2 + self.window],
-                        pitch[:, s // self.window : (t + self.t_pad2) // self.window],
-                        pitchf[:, s // self.window : (t + self.t_pad2) // self.window],
-                        times,
-                        index,
-                        index_vectors,
-                        index_rate,
-                        version,
-                        protect,
-                    )[self.t_pad_tgt : -self.t_pad_tgt]
+                segment = self.vc(
+                    model,
+                    net_g,
+                    sid,
+                    audio_pad[s:segment_end],
+                    pitch[:, pitch_start:pitch_end],
+                    pitchf[:, pitch_start:pitch_end],
+                    times,
+                    index,
+                    index_vectors,
+                    index_rate,
+                    version,
+                    protect,
                 )
             else:
-                audio_opt.append(
-                    self.vc(
-                        model,
-                        net_g,
-                        sid,
-                        audio_pad[s : t + self.t_pad2 + self.window],
-                        None,
-                        None,
-                        times,
-                        index,
-                        index_vectors,
-                        index_rate,
-                        version,
-                        protect,
-                    )[self.t_pad_tgt : -self.t_pad_tgt]
-                )
-            s = t
-        if if_f0 == 1:
-            audio_opt.append(
-                self.vc(
+                segment = self.vc(
                     model,
                     net_g,
                     sid,
-                    audio_pad[t:],
-                    pitch[:, t // self.window :] if t is not None else pitch,
-                    pitchf[:, t // self.window :] if t is not None else pitchf,
+                    audio_pad[s:segment_end],
+                    None,
+                    None,
                     times,
                     index,
                     index_vectors,
                     index_rate,
                     version,
                     protect,
-                )[self.t_pad_tgt : -self.t_pad_tgt]
+                )
+            audio_opt.append(segment[pad_samples_tgt:-pad_samples_tgt] if pad_samples_tgt else segment)
+            s = t
+        final_start = 0 if t is None else t
+        if is_whisper:
+            final_pitch_start = (final_start + self.t_pad) // self.window
+            final_pitch_end = (audio.shape[0] + self.t_pad) // self.window
+        else:
+            final_pitch_start = final_start // self.window if t is not None else 0
+            final_pitch_end = p_len_f0
+        if if_f0 == 1:
+            segment = self.vc(
+                model,
+                net_g,
+                sid,
+                audio_pad[final_start:],
+                pitch[:, final_pitch_start:final_pitch_end],
+                pitchf[:, final_pitch_start:final_pitch_end],
+                times,
+                index,
+                index_vectors,
+                index_rate,
+                version,
+                protect,
             )
         else:
-            audio_opt.append(
-                self.vc(
-                    model,
-                    net_g,
-                    sid,
-                    audio_pad[t:],
-                    None,
-                    None,
-                    times,
-                    index,
-                    index_vectors,
-                    index_rate,
-                    version,
-                    protect,
-                )[self.t_pad_tgt : -self.t_pad_tgt]
+            segment = self.vc(
+                model,
+                net_g,
+                sid,
+                audio_pad[final_start:],
+                None,
+                None,
+                times,
+                index,
+                index_vectors,
+                index_rate,
+                version,
+                protect,
             )
+        audio_opt.append(segment[pad_samples_tgt:-pad_samples_tgt] if pad_samples_tgt else segment)
         audio_opt = np.concatenate(audio_opt)
         if rms_mix_rate != 1:
-            audio_opt = change_rms(audio, 16000, audio_opt, tgt_sr, rms_mix_rate)
+            audio_rms = audio if is_whisper else audio_f0
+            audio_opt = change_rms(audio_rms, 16000, audio_opt, tgt_sr, rms_mix_rate)
         if tgt_sr != resample_sr >= 16000:
             audio_opt = librosa.resample(
                 audio_opt, orig_sr=tgt_sr, target_sr=resample_sr

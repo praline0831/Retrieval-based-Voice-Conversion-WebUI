@@ -55,7 +55,11 @@ from i18n.i18n import I18nAuto
 
 i18n = I18nAuto()
 
-training_dtype = get_training_dtype()
+training_dtype = (
+    torch.float32
+    if os.environ.get("RVC_FORCE_FP32") == "1"
+    else get_training_dtype()
+)
 training_is_half = training_dtype == torch.float16
 
 from torch.cuda.amp import GradScaler, autocast
@@ -137,7 +141,40 @@ def load_pretrained_generator(model, path):
                 rows = min(saved_embedding.shape[0], current_embedding.shape[0])
                 expanded[:rows].copy_(saved_embedding[:rows])
                 saved_state[embedding_key] = expanded
-    return target.load_state_dict(saved_state)
+    compatible_state = {}
+    skipped_keys = []
+    l_linear_key = "dec.m_source.l_linear.weight"
+    l_linear_expanded = False
+    if (
+        l_linear_key in saved_state
+        and l_linear_key in current_state
+        and saved_state[l_linear_key].shape[0] == current_state[l_linear_key].shape[0]
+        and saved_state[l_linear_key].shape[1] < current_state[l_linear_key].shape[1]
+    ):
+        expanded = torch.zeros_like(current_state[l_linear_key])
+        old_harmonics = saved_state[l_linear_key].shape[1]
+        expanded[:, :old_harmonics] = saved_state[l_linear_key]
+        saved_state[l_linear_key] = expanded
+        l_linear_expanded = True
+    for key, tensor in saved_state.items():
+        if key not in current_state:
+            continue
+        if tuple(tensor.shape) == tuple(current_state[key].shape):
+            compatible_state[key] = tensor
+        else:
+            skipped_keys.append(
+                "%s: %s -> %s"
+                % (key, tuple(tensor.shape), tuple(current_state[key].shape))
+            )
+    target.load_state_dict(compatible_state, strict=False)
+    if l_linear_expanded:
+        logger.info("已将旧谐波权重扩展到新的谐波数，新增谐波权重初始化为 0")
+    if skipped_keys:
+        logger.info("跳过形状不兼容的预训练权重：%s", ", ".join(skipped_keys))
+    return "加载 %d 项，跳过 %d 项" % (
+        len(compatible_state),
+        len(skipped_keys),
+    )
 
 
 def main():
@@ -204,15 +241,16 @@ def run(rank, n_gpus, hps, logger, use_ddp):
         collate_fn = TextAudioCollateMultiNSFsid()
     else:
         collate_fn = TextAudioCollate()
+    num_workers = max(0, int(os.environ.get("RVC_NUM_WORKERS", "4")))
     train_loader = DataLoader(
         train_dataset,
-        num_workers=4,
+        num_workers=num_workers,
         shuffle=False,
         pin_memory=True,
         collate_fn=collate_fn,
         batch_sampler=train_sampler,
-        persistent_workers=True,
-        prefetch_factor=8,
+        persistent_workers=num_workers > 0,
+        prefetch_factor=8 if num_workers > 0 else None,
     )
     if hps.if_f0 == 1:
         net_g = RVC_Model_f0(
@@ -266,6 +304,7 @@ def run(rank, n_gpus, hps, logger, use_ddp):
         _, _, _, epoch_str = utils.load_checkpoint(
             utils.latest_checkpoint_path(hps.model_dir, "G_*.pth"), net_g, optim_g
         )
+        epoch_str += 1
         global_step = (epoch_str - 1) * len(train_loader)
         # epoch_str = 1
         # global_step = 0
@@ -299,8 +338,23 @@ def run(rank, n_gpus, hps, logger, use_ddp):
     scheduler_d = torch.optim.lr_scheduler.ExponentialLR(
         optim_d, gamma=hps.train.lr_decay, last_epoch=epoch_str - 2
     )
+    override_lr = os.environ.get("RVC_LEARNING_RATE")
+    if override_lr:
+        override_lr = float(override_lr)
+        for optimizer, scheduler in (
+            (optim_g, scheduler_g), (optim_d, scheduler_d)
+        ):
+            for group in optimizer.param_groups:
+                group["lr"] = override_lr
+                group["initial_lr"] = override_lr
+            scheduler.base_lrs = [override_lr]
 
     scaler = GradScaler(enabled=training_is_half)
+    warmup_epochs = max(0, int(os.environ.get("RVC_WARMUP_EPOCHS", "0")))
+    hps.warmup_steps = warmup_epochs * len(train_loader)
+    hps.warmup_start_lr = float(os.environ.get("RVC_WARMUP_START_LR", "1e-6"))
+    hps.base_learning_rate = float(hps.train.learning_rate)
+    hps.grad_clip = float(os.environ["RVC_GRAD_CLIP"]) if os.environ.get("RVC_GRAD_CLIP") else None
 
     cache = []
     for epoch in range(epoch_str, hps.train.epochs + 1):
@@ -332,8 +386,9 @@ def run(rank, n_gpus, hps, logger, use_ddp):
                 None,
                 cache,
             )
-        scheduler_g.step()
-        scheduler_d.step()
+        if global_step > hps.warmup_steps:
+            scheduler_g.step()
+            scheduler_d.step()
 
 
 def train_and_evaluate(
@@ -347,6 +402,10 @@ def train_and_evaluate(
 
     train_loader.batch_sampler.set_epoch(epoch)
     global global_step
+    warmup_steps = int(getattr(hps, "warmup_steps", 0))
+    warmup_start_lr = float(getattr(hps, "warmup_start_lr", 1e-6))
+    base_lr = float(getattr(hps, "base_learning_rate", hps.train.learning_rate))
+    grad_clip = getattr(hps, "grad_clip", None)
 
     net_g.train()
     net_d.train()
@@ -436,6 +495,14 @@ def train_and_evaluate(
     # Run steps
     epoch_recorder = EpochRecorder()
     for batch_idx, info in data_iterator:
+        if warmup_steps > 0:
+            if global_step < warmup_steps:
+                lr = warmup_start_lr + (base_lr - warmup_start_lr) * global_step / warmup_steps
+            else:
+                lr = base_lr
+            for optimizer in (optim_g, optim_d):
+                for group in optimizer.param_groups:
+                    group["lr"] = lr
         # Data
         ## Unpack
         if hps.if_f0 == 1:
@@ -517,10 +584,15 @@ def train_and_evaluate(
                 loss_disc, losses_disc_r, losses_disc_g = discriminator_loss(
                     y_d_hat_r, y_d_hat_g
                 )
+        if not torch.isfinite(loss_disc):
+            raise RuntimeError(
+                "Non-finite discriminator loss at epoch %s step %s: %s"
+                % (epoch, global_step, loss_disc.item())
+            )
         optim_d.zero_grad()
         scaler.scale(loss_disc).backward()
         scaler.unscale_(optim_d)
-        grad_norm_d = commons.clip_grad_value_(net_d.parameters(), None)
+        grad_norm_d = commons.clip_grad_value_(net_d.parameters(), grad_clip)
         scaler.step(optim_d)
 
         with autocast(enabled=training_is_half):
@@ -532,10 +604,15 @@ def train_and_evaluate(
                 loss_fm = feature_loss(fmap_r, fmap_g)
                 loss_gen, losses_gen = generator_loss(y_d_hat_g)
                 loss_gen_all = loss_gen + loss_fm + loss_mel + loss_kl
+        if not torch.isfinite(loss_gen_all):
+            raise RuntimeError(
+                "Non-finite generator loss at epoch %s step %s: %s"
+                % (epoch, global_step, loss_gen_all.item())
+            )
         optim_g.zero_grad()
         scaler.scale(loss_gen_all).backward()
         scaler.unscale_(optim_g)
-        grad_norm_g = commons.clip_grad_value_(net_g.parameters(), None)
+        grad_norm_g = commons.clip_grad_value_(net_g.parameters(), grad_clip)
         scaler.step(optim_g)
         scaler.update()
 

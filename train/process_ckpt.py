@@ -28,8 +28,21 @@ def normalize_speaker_info(speaker_info):
     return sorted(result, key=lambda item: item["id"])
 
 
+def _plain_metadata(value):
+    if isinstance(value, dict):
+        return {key: _plain_metadata(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_metadata(item) for item in value]
+    if hasattr(value, "keys") and not isinstance(value, str):
+        return {key: _plain_metadata(value[key]) for key in value.keys()}
+    return value
+
+
 def savee(ckpt, sr, if_f0, name, epoch, version, hps):
     try:
+        name = os.path.basename(str(name))
+        output_root = os.environ.get("RVC_WEIGHT_ROOT", "assets/weights")
+        os.makedirs(output_root, exist_ok=True)
         opt = OrderedDict()
         opt["weight"] = {}
         for key in ckpt.keys():
@@ -60,10 +73,13 @@ def savee(ckpt, sr, if_f0, name, epoch, version, hps):
         opt["sr"] = sr
         opt["f0"] = if_f0
         opt["version"] = version
+        content_encoder = getattr(hps, "content_encoder", None)
+        if content_encoder:
+            opt["content_encoder"] = _plain_metadata(content_encoder)
         speaker_info = normalize_speaker_info(getattr(hps, "speaker_info", []))
         if speaker_info:
             opt["speaker_info"] = speaker_info
-        torch.save(opt, "assets/weights/%s.pth" % name)
+        torch.save(opt, os.path.join(output_root, "%s.pth" % name))
         return i18n("成功")
     except:
         return traceback.format_exc()
@@ -85,11 +101,14 @@ def show_info(path):
 def extract_small_model(path, name, sr, if_f0, info, version):
     try:
         speaker_info = []
+        config_data = {}
         config_path = os.path.join(os.path.dirname(os.path.abspath(path)), "config.json")
         if os.path.isfile(config_path):
             config_data = json.loads(read_text(config_path))
             speaker_info = normalize_speaker_info(config_data.get("speaker_info", []))
         ckpt = torch.load(path, map_location="cpu")
+        content_encoder = ckpt.get("content_encoder") if isinstance(ckpt, dict) else None
+        content_encoder = content_encoder or config_data.get("content_encoder")
         if "model" in ckpt:
             ckpt = ckpt["model"]
         opt = OrderedDict()
@@ -211,6 +230,8 @@ def extract_small_model(path, name, sr, if_f0, info, version):
         opt["version"] = version
         opt["sr"] = sr
         opt["f0"] = int(if_f0)
+        if content_encoder:
+            opt["content_encoder"] = _plain_metadata(content_encoder)
         if speaker_info:
             opt["speaker_info"] = speaker_info
         torch.save(opt, "assets/weights/%s.pth" % name)
@@ -246,6 +267,10 @@ def merge(path1, path2, alpha1, sr, f0, info, name, version):
 
         ckpt1 = torch.load(path1, map_location="cpu")
         ckpt2 = torch.load(path2, map_location="cpu")
+        content_encoder1 = ckpt1.get("content_encoder")
+        content_encoder2 = ckpt2.get("content_encoder")
+        if content_encoder1 != content_encoder2:
+            return i18n("模型融合失败：两个模型的内容编码器配置不一致")
         speaker_info1 = normalize_speaker_info(ckpt1.get("speaker_info", []))
         speaker_info2 = normalize_speaker_info(ckpt2.get("speaker_info", []))
         cfg = ckpt1["config"]
@@ -285,6 +310,8 @@ def merge(path1, path2, alpha1, sr, f0, info, name, version):
         opt["f0"] = 1 if f0 == i18n("是") else 0
         opt["version"] = version
         opt["info"] = info
+        if content_encoder1:
+            opt["content_encoder"] = _plain_metadata(content_encoder1)
         if speaker_info1 and speaker_info1 == speaker_info2:
             opt["speaker_info"] = speaker_info1
         torch.save(opt, "assets/weights/%s.pth" % name)

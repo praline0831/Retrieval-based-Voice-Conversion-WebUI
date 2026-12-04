@@ -2,6 +2,8 @@
 
 歌声转换（OpenCpop 目标歌手）的客观评测脚本与结果报告。
 
+VCTK `p225` 底模回归评测已单独整理到 [`../evaluation_ptn/`](../evaluation_ptn/)，包含关键脚本、协议、逐条结果和汇总。
+
 ```
 evaluation/
 ├── scripts/    # 评测脚本（复现实验用）

@@ -176,7 +176,7 @@ if __name__ == "__main__":
     # exp_dir=r"E:\codes\py39\dataset\mi-test"
     # n_p=16
     featureInput = FeatureInput()
-    paths = []
+    all_paths = []
     inp_root = "%s/1_16k_wavs" % (exp_dir)
     opt_root1 = "%s/2a_f0" % (exp_dir)
     opt_root2 = "%s/2b-f0nsf" % (exp_dir)
@@ -189,11 +189,16 @@ if __name__ == "__main__":
             continue
         opt_path1 = "%s/%s" % (opt_root1, name)
         opt_path2 = "%s/%s" % (opt_root2, name)
-        if os.path.exists(opt_path1 + ".npy") and os.path.exists(
-            opt_path2 + ".npy"
-        ):
-            continue
-        paths.append([inp_path, opt_path1, opt_path2])
+        all_paths.append([inp_path, opt_path1, opt_path2])
+
+    if mode == "cuda":
+        paths = all_paths[i_part::n_part]
+    else:
+        paths = all_paths
+    paths = [
+        item for item in paths
+        if not (os.path.exists(item[1] + ".npy") and os.path.exists(item[2] + ".npy"))
+    ]
 
     if mode == "cpu":
         if not paths:
@@ -217,7 +222,7 @@ if __name__ == "__main__":
     elif mode == "cuda":
         try:
             featureInput.go(
-                paths[i_part::n_part],
+                paths,
                 "rmvpe",
                 max(1, (12 + n_part - 1) // n_part),
             )

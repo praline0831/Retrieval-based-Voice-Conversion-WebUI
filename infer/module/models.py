@@ -413,14 +413,18 @@ class GeneratorNSF(torch.nn.Module):
         gin_channels,
         sr,
         is_half=False,
+        harmonic_num=0,
     ):
         super(GeneratorNSF, self).__init__()
         self.num_kernels = len(resblock_kernel_sizes)
         self.num_upsamples = len(upsample_rates)
+        self.harmonic_num = int(harmonic_num)
 
         self.f0_upsamp = torch.nn.Upsample(scale_factor=math.prod(upsample_rates))
         self.m_source = SourceModuleHnNSF(
-            sampling_rate=sr, harmonic_num=0, is_half=is_half
+            sampling_rate=sr,
+            harmonic_num=self.harmonic_num,
+            is_half=is_half,
         )
         self.noise_convs = nn.ModuleList()
         self.conv_pre = Conv1d(
@@ -592,6 +596,7 @@ class SynthesizerTrnMs256NSFsid(nn.Module):
             gin_channels=gin_channels,
             sr=sr,
             is_half=kwargs["is_half"],
+            harmonic_num=kwargs.get("harmonic_num", 0),
         )
         self.enc_q = PosteriorEncoder(
             spec_channels,

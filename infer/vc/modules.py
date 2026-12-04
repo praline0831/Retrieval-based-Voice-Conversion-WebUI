@@ -95,6 +95,8 @@ class VC:
         self.if_f0 = None
         self.version = None
         self.hubert_model = None
+        self.content_encoder = None
+        self.content_encoder_metadata = None
 
         self.config = config
 
@@ -117,16 +119,15 @@ class VC:
         }
 
         if sid == "" or sid == []:
-            if (
-                self.hubert_model is not None
-            ):  # 考虑到轮询, 需要加个判断看是否 sid 是由有模型切换到无模型的
+            if self.hubert_model is not None or self.content_encoder is not None:
                 logger.info(i18n("清理模型缓存"))
                 clear_cuda_graph_cache(self.net_g)
-                clear_cuda_graph_cache(self.hubert_model)
-                del (self.net_g, self.n_spk, self.hubert_model, self.tgt_sr)  # ,cpt
-                self.hubert_model = self.net_g = self.n_spk = self.hubert_model = (
-                    self.tgt_sr
-                ) = None
+                if self.hubert_model is not None:
+                    clear_cuda_graph_cache(self.hubert_model)
+                del (self.net_g, self.n_spk, self.hubert_model, self.tgt_sr, self.content_encoder)
+                self.hubert_model = self.net_g = self.n_spk = self.tgt_sr = None
+                self.content_encoder = None
+                self.content_encoder_metadata = None
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
                 ###楼下不这么折腾清理不干净
@@ -171,11 +172,29 @@ class VC:
         if self.net_g is not None:
             clear_cuda_graph_cache(self.net_g)
 
+        if self.content_encoder is not None:
+            del self.content_encoder
+            self.content_encoder = None
+        if self.hubert_model is not None:
+            clear_cuda_graph_cache(self.hubert_model)
+            del self.hubert_model
+            self.hubert_model = None
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         self.cpt = torch.load(person, map_location="cpu")
+        self.content_encoder_metadata = self.cpt.get("content_encoder")
         self.tgt_sr = self.cpt["config"][-1]
         self.cpt["config"][-3] = self.cpt["weight"]["emb_g.weight"].shape[0]  # n_spk
         self.if_f0 = self.cpt.get("f0", 1)
         self.version = self.cpt.get("version", "v1")
+
+        harmonic_num = 0
+        if self.if_f0 == 1:
+            l_linear_weight = self.cpt.get("weight", {}).get(
+                "dec.m_source.l_linear.weight"
+            )
+            if l_linear_weight is not None:
+                harmonic_num = int(l_linear_weight.shape[1]) - 1
 
         synthesizer_class = {
             ("v1", 1): SynthesizerTrnMs256NSFsid,
@@ -184,9 +203,13 @@ class VC:
             ("v2", 0): SynthesizerTrnMs768NSFsid_nono,
         }
 
+        synthesizer_kwargs = {"is_half": self.config.is_half}
+        if self.if_f0 == 1:
+            synthesizer_kwargs["harmonic_num"] = harmonic_num
+
         self.net_g = synthesizer_class.get(
             (self.version, self.if_f0), SynthesizerTrnMs256NSFsid
-        )(*self.cpt["config"], is_half=self.config.is_half)
+        )(*self.cpt["config"], **synthesizer_kwargs)
 
         del self.net_g.enc_q
 
@@ -223,6 +246,20 @@ class VC:
             else speaker_slider_update
         )
 
+    def _get_content_encoder(self):
+        metadata = self.content_encoder_metadata or {}
+        if metadata.get("type") == "whisper_encoder":
+            if self.content_encoder is None:
+                from encoder.whisper import WhisperContentEncoder
+
+                self.content_encoder = WhisperContentEncoder(
+                    metadata, self.config.device, self.config.is_half
+                )
+            return self.content_encoder
+        if self.hubert_model is None:
+            self.hubert_model = load_hubert(self.config)
+        return self.hubert_model
+
     def vc_single(
         self,
         sid,
@@ -245,8 +282,7 @@ class VC:
                 audio /= audio_max
             times = [0, 0, 0]
 
-            if self.hubert_model is None:
-                self.hubert_model = load_hubert(self.config)
+            content_encoder = self._get_content_encoder()
 
             if file_index:
                 file_index = (
@@ -261,7 +297,7 @@ class VC:
                 file_index = ""  # 防止小白写错，自动帮他替换掉
 
             audio_opt = self.pipeline.pipeline(
-                self.hubert_model,
+                content_encoder,
                 self.net_g,
                 sid,
                 audio,
