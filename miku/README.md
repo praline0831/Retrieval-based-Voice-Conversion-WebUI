@@ -9,6 +9,9 @@ Scripts, config, reports, and the final visualization for the Hatsune Miku RVC e
 - `scripts/run_train_e50_add.sh`: final 50-epoch training pipeline.
 - `scripts/final_miku_e50_map.py`: final-map generation script.
 - `images/final_miku_e50_phoneme_map.png`: final e50 retrieval-library base map.
+- `images/training/`: loss curves for e100, e50-add, and e50→70 output_v2 continuation.
+- `demo_pipeline/`: reusable clean-vocal and song-style fine-tuning scripts.
+- `webdemo/`: local FastAPI web demo for song fine-tuning and conversion.
 - `reports/`: compact JSON summaries of datasets and embeddings.
 
 ## Main experiment
@@ -21,5 +24,15 @@ Scripts, config, reports, and the final visualization for the Hatsune Miku RVC e
 ## Final visualization
 
 `images/final_miku_e50_phoneme_map.png` is the final retrieval-library map. It uses PCA(50) + supervised UMAP, with phoneme labels from the labeled subset, followed by HDBSCAN denoising and cluster-dominant phoneme coloring. Noise points are gray.
+
+## Training curves
+
+- `images/training/loss_curves_e100.png`: first 100-epoch run.
+- `images/training/loss_curves_e50_add.png`: final 50-epoch run with added consonant data.
+- `images/training/loss_curves_e50_ft_output_v2.png`: 20-epoch continuation on real output_v2 vocals.
+
+## Web demo
+
+See `webdemo/README.md` for setup and startup. Pipeline scripts in `demo_pipeline/` are executable and can also be run from the command line.
 
 Large WAV datasets, feature files, FAISS indexes, and model weights are intentionally not committed.

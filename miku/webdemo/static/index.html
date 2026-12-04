@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Miku 微调 Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #0e1220; color: #dfe6f3; padding: 20px; }
+  h1 { font-size: 20px; margin-bottom: 4px; color: #6ee7d8; }
+  .sub { color: #8a93ad; font-size: 12px; margin-bottom: 16px; }
+  .cols { display: flex; gap: 16px; align-items: stretch; }
+  .card { background: #171d31; border: 1px solid #26304d; border-radius: 12px; padding: 16px; flex: 1; }
+  .card h2 { font-size: 15px; margin-bottom: 10px; color: #9fb4ff; }
+  label { display: block; font-size: 12px; color: #8a93ad; margin: 8px 0 4px; }
+  input[type=text] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #2c3860; background: #101627; color: #dfe6f3; }
+  input[type=file] { font-size: 12px; color: #8a93ad; }
+  button { margin-top: 10px; padding: 8px 18px; border: none; border-radius: 8px; background: #3b82f6; color: white; font-size: 13px; cursor: pointer; }
+  button:disabled { background: #33405e; cursor: not-allowed; }
+  button.alt { background: #10b981; }
+  .queue-note { font-size: 11px; color: #6b7590; margin-top: 8px; }
+  pre.log { margin-top: 10px; background: #0b0f1c; border-radius: 8px; padding: 8px; font-size: 10px; color: #7d88a6; max-height: 140px; overflow: auto; white-space: pre-wrap; }
+  .bottom { margin-top: 16px; background: #171d31; border: 1px solid #26304d; border-radius: 12px; padding: 16px; }
+  .bottom h2 { font-size: 15px; color: #9fb4ff; margin-bottom: 10px; }
+  .wave-label { font-size: 12px; color: #8a93ad; margin: 10px 0 4px; }
+  canvas { width: 100%; height: 90px; display: block; background: #0b0f1c; border-radius: 8px; }
+  audio { width: 100%; margin-top: 6px; }
+  .lib { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { padding: 6px 12px; background: #1f2a49; border-radius: 999px; font-size: 12px; cursor: pointer; border: 1px solid #2c3860; }
+  .chip.sel { border-color: #3b82f6; color: #9fc3ff; }
+  select { padding: 6px 8px; border-radius: 6px; border: 1px solid #2c3860; background: #101627; color: #dfe6f3; width: 100%; }
+
+  /* ---- pipeline diagram ---- */
+  .pipeline { display: flex; align-items: stretch; gap: 0; margin-top: 12px; overflow-x: auto; padding-bottom: 4px; }
+  .pnode { min-width: 96px; background: #131a2e; border: 1px solid #2c3860; border-radius: 10px; padding: 8px 10px; font-size: 12px; color: #6b7590; position: relative; }
+  .pnode .t { font-weight: bold; font-size: 12px; }
+  .pnode .s { font-size: 10px; margin-top: 4px; line-height: 1.5; color: #5a6486; }
+  .pnode.active { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 8px #fbbf2433; }
+  .pnode.active .s { color: #d3a13c; }
+  .pnode.done { border-color: #34d399; color: #34d399; }
+  .pnode.done .s { color: #2f8f70; }
+  .pnode.fail { border-color: #f87171; color: #f87171; }
+  .parrow { display: flex; align-items: center; padding: 0 6px; color: #3d4a74; font-size: 16px; }
+  .pstage { border-top: 1px dashed #26304d; margin-top: 5px; padding-top: 4px; }
+  .legend { font-size: 11px; color: #6b7590; margin-top: 8px; }
+  .legend b { font-weight: normal; }
+  .legend .g { color: #34d399; } .legend .y { color: #fbbf24; } .legend .r { color: #f87171; } .legend .n { color: #6b7590; }
+</style>
+</head>
+<body>
+<h1>初音未来微调 Demo</h1>
+<div class="sub">左：上传初音歌曲 → 干声分离 → 后处理过滤 → 微调预训练模型（串行队列）。右：上传要转换的歌曲，用左侧训练好的模型转换。下方实时画出后台管线进行到哪一步。</div>
+
+<div class="cols">
+  <div class="card">
+    <h2>① 上传初音歌曲（训练素材）</h2>
+    <label>歌曲名（用作模型名）</label>
+    <input type="text" id="train_name" placeholder="例如: mousou2">
+    <label>音频文件（wav/mp3/m4a/flac）</label>
+    <input type="file" id="train_file" accept=".wav,.flac,.mp3,.m4a,.ogg,.opus,.aac">
+    <button id="train_btn">开始训练</button>
+    <div class="queue-note">任务串行排队，10 epoch，完成后自动注册进歌曲库。</div>
+    <div class="pipeline" id="train_pipeline"></div>
+    <div class="legend"><b class="n">灰=未开始</b> ｜ <b class="y">黄=进行中</b> ｜ <b class="g">绿=完成</b> ｜ <b class="r">红=失败</b></div>
+    <pre class="log" id="train_log"></pre>
+  </div>
+
+  <div class="card">
+    <h2>② 上传要转换的歌曲</h2>
+    <label>使用模型</label>
+    <select id="model_sel"></select>
+    <label>音频文件（会自动先分离干声再转换）</label>
+    <input type="file" id="conv_file" accept=".wav,.flac,.mp3,.m4a,.ogg,.opus,.aac">
+    <button id="conv_btn" class="alt">开始转换</button>
+    <div class="pipeline" id="conv_pipeline"></div>
+    <pre class="log" id="conv_log"></pre>
+  </div>
+</div>
+
+<div class="bottom">
+  <h2>已支持的初音歌曲库（点击加载波形）</h2>
+  <div class="lib" id="lib_chips"></div>
+  <div class="wave-label">训练素材干声波形</div>
+  <canvas id="wave_left" width="1200" height="90"></canvas>
+  <audio id="player_left" controls></audio>
+  <div class="wave-label" id="conv_wave_label">转换输出波形</div>
+  <canvas id="wave_right" width="1200" height="90"></canvas>
+  <audio id="player_right" controls></audio>
+</div>
+
+<script>
+const TRAIN_NODES = [
+  { id: "upload",     label: "上传" },
+  { id: "separate",   label: "干声分离",  stages: ["separate"] },
+  { id: "postproc",   label: "后处理",    stages: ["postprocess"] },
+  { id: "features",   label: "切片提特征", stages: ["finetune_preprocess", "finetune_f0", "finetune_hubert", "finetune_filelist", "finetune_seed"] },
+  { id: "trainnode",  label: "微调训练",  stages: ["finetune_train"] },
+  { id: "indexnode",  label: "建检索库",  stages: ["finetune_index"] },
+  { id: "extract",    label: "提取模型",  stages: ["extract"] },
+];
+const CONV_NODES = [
+  { id: "upload",   label: "上传" },
+  { id: "separate", label: "干声分离", stages: ["separate"] },
+  { id: "convert",  label: "模型转换", stages: ["convert"] },
+];
+const STAGE_CN = {
+  separate: "mel-roformer 分离", postprocess: "谐波比过滤间奏",
+  finetune_preprocess: "切片 3.7s", finetune_f0: "f0(rmvpe)", finetune_hubert: "hubert 特征",
+  finetune_filelist: "清单", finetune_seed: "载入 e50 底模", finetune_train: "GAN 微调 10ep",
+  finetune_index: "faiss 索引", extract: "导出 pth", convert: "推理+检索率0.5",
+};
+
+let pollers = {};
+
+function drawWave(canvasId, peaks) {
+  const cv = document.getElementById(canvasId);
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#183153";
+  const n = peaks.length;
+  const bw = W / n;
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(1, peaks[i] * (H / 2 - 2));
+    ctx.fillRect(i * bw, H / 2 - h, Math.max(1, bw - 0.5), h * 2);
+  }
+}
+
+function loadPeaks(canvasId, playerId, path) {
+  fetch("/api/peaks?path=" + encodeURIComponent(path) + "&buckets=900")
+    .then(r => r.json()).then(d => {
+      if (d.peaks) {
+        drawWave(canvasId, d.peaks);
+        document.getElementById(playerId).src = "/audio?path=" + encodeURIComponent(path);
+      }
+    });
+}
+
+function nodeState(node, j) {
+  const st = node.stages || [];
+  if (!st.length) return j.stages.length ? "done" : "pending";
+  if (st.some(s => s === j.failed)) return "fail";
+  if (st.every(s => j.done.includes(s))) return "done";
+  if (st.some(s => s === j.current)) return "active";
+  // started-but-not-current sub-stages show as active too
+  if (st.some(s => j.stages.includes(s))) return "active";
+  return "pending";
+}
+
+function renderPipeline(containerId, nodes, j) {
+  const box = document.getElementById(containerId);
+  let html = "";
+  nodes.forEach((node, i) => {
+    if (i > 0) html += '<div class="parrow">→</div>';
+    const st = nodeState(node, j);
+    let sub = "";
+    for (const s of node.stages || []) {
+      let mark = "·";
+      if (j.done.includes(s)) mark = "✓";
+      else if (s === j.failed) mark = "✗";
+      else if (s === j.current) mark = "▶";
+      sub += `<div class="pstage">${mark} ${STAGE_CN[s] || s}</div>`;
+    }
+    html += `<div class="pnode ${st}"><div class="t">${node.label}</div>${sub}</div>`;
+  });
+  box.innerHTML = html;
+}
+
+async function refreshModels() {
+  const r = await fetch("/api/models").then(r => r.json());
+  const sel = document.getElementById("model_sel");
+  const chips = document.getElementById("lib_chips");
+  sel.innerHTML = "";
+  chips.innerHTML = "";
+  for (const m of r) {
+    const opt = document.createElement("option");
+    opt.value = m.name; opt.textContent = m.display + "（" + m.name + "）";
+    sel.appendChild(opt);
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.textContent = m.display;
+    if (m.vocals) {
+      chip.onclick = () => {
+        document.querySelectorAll(".chip").forEach(c => c.classList.remove("sel"));
+        chip.classList.add("sel");
+        loadPeaks("wave_left", "player_left", m.vocals);
+      };
+    }
+    chips.appendChild(chip);
+  }
+}
+
+function poll(jobId, progressId, logId, onDone) {
+  if (pollers[jobId]) return;
+  const timer = setInterval(async () => {
+    const j = await fetch("/api/job/" + jobId).then(r => r.json());
+    renderPipeline(progressId === "train_progress" ? "train_pipeline" : "conv_pipeline",
+      progressId === "train_progress" ? TRAIN_NODES : CONV_NODES, j);
+    document.getElementById(logId).textContent = j.log_tail || "";
+    if (j.finished) {
+      clearInterval(timer);
+      delete pollers[jobId];
+      if (onDone) onDone(j);
+    }
+  }, 1500);
+  pollers[jobId] = timer;
+}
+
+document.getElementById("train_btn").onclick = async () => {
+  const name = document.getElementById("train_name").value.trim();
+  const f = document.getElementById("train_file").files[0];
+  if (!name || !f) { alert("需要歌曲名和音频文件"); return; }
+  const fd = new FormData();
+  fd.append("name", name); fd.append("epochs", "10"); fd.append("file", f);
+  const r = await fetch("/api/train", { method: "POST", body: fd }).then(r => r.json());
+  if (r.job_id) {
+    renderPipeline("train_pipeline", TRAIN_NODES, { stages: [], done: [], current: null, failed: null });
+    poll(r.job_id, "train_progress", "train_log", () => refreshModels());
+  }
+};
+
+document.getElementById("conv_btn").onclick = async () => {
+  const model = document.getElementById("model_sel").value;
+  const f = document.getElementById("conv_file").files[0];
+  if (!model || !f) { alert("需要选模型和音频文件"); return; }
+  const fd = new FormData();
+  fd.append("model", model); fd.append("file", f);
+  const r = await fetch("/api/convert", { method: "POST", body: fd }).then(r => r.json());
+  if (r.job_id) {
+    renderPipeline("conv_pipeline", CONV_NODES, { stages: [], done: [], current: null, failed: null });
+    poll(r.job_id, "conv_progress", "conv_log", (j) => {
+      if (j.result) {
+        loadPeaks("wave_right", "player_right", j.result);
+        document.getElementById("conv_wave_label").textContent = "转换输出波形（" + j.result.split("/").pop() + "）";
+      }
+      refreshModels();
+    });
+  }
+};
+
+// 初始就画出静态管线图（灰色全节点）
+renderPipeline("train_pipeline", TRAIN_NODES, { stages: [], done: [], current: null, failed: null });
+renderPipeline("conv_pipeline", CONV_NODES, { stages: [], done: [], current: null, failed: null });
+refreshModels();
+</script>
+</body>
+</html>

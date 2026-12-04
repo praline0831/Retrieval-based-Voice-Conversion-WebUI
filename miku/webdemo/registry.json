@@ -1,0 +1,16 @@
+{
+  "models": {
+    "senbonzakura": {
+      "display": "千本桜",
+      "model": "assets/weights/miku_senbon_melrof_e60.pth",
+      "index": "logs/miku_official_40k_e50_ft_senbonzakura_melrof/added_IVF186_Flat_nprobe_1_miku_official_40k_e50_ft_senbonzakura_melrof_v2.index",
+      "vocals": "miku/senbonzakura/out_melroformer/senbonzakura_melrof_vocals.wav"
+    },
+    "mousou": {
+      "display": "妄想感伤代偿联盟",
+      "model": "assets/weights/miku_mousou_melrof_e60.pth",
+      "index": "logs/miku_official_40k_e50_ft_mousou_melrof/added_IVF275_Flat_nprobe_1_miku_official_40k_e50_ft_mousou_melrof_v2.index",
+      "vocals": "miku/mousou/train_input/mousou_vocals.wav"
+    }
+  }
+}
